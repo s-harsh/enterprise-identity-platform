@@ -1,0 +1,26 @@
+syntax = "proto3";
+package com.harsh.user;
+option java_package = "com.harsh.user.grpc";
+option java_outer_classname = "UserProto";
+option java_multiple_files = true;
+
+service UserService {
+  rpc GetUserById (GetUserRequest) returns (UserResponse);
+  rpc GetUserByEmail (GetUserByEmailRequest) returns (UserResponse);
+}
+
+message GetUserRequest {
+  string userId = 1;
+}
+
+message GetUserByEmailRequest {
+  string email = 1;
+}
+
+message UserResponse {
+  string userId = 1;
+  string email = 2;
+  string displayName = 3;
+  bool enabled = 4;
+  string createdAt = 5;
+}

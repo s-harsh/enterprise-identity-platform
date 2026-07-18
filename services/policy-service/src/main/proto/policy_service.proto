@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+package com.harsh.policy.proto;
+
+option java_package = "com.harsh.policy.proto";
+option java_outer_classname = "PolicyServiceProto";
+option java_multiple_files = true;
+
+// ----------------------------------------------------------------
+// Policy Service — RBAC gRPC API
+// ----------------------------------------------------------------
+
+service PolicyService {
+    // Check whether a user has a specific permission
+    rpc CheckPermission(CheckPermissionRequest) returns (CheckPermissionResponse);
+
+    // Get all roles assigned to a user
+    rpc GetRolesForUser(GetRolesRequest) returns (RolesResponse);
+
+    // Get all effective permissions for a user
+    rpc GetPermissionsForUser(GetPermissionsRequest) returns (PermissionsResponse);
+}
+
+// ---------- CheckPermission ----------
+
+message CheckPermissionRequest {
+    string user_id = 1;
+    string resource = 2;
+    string action   = 3;
+}
+
+message CheckPermissionResponse {
+    bool   allowed = 1;
+    string reason  = 2;
+}
+
+// ---------- GetRolesForUser ----------
+
+message GetRolesRequest {
+    string user_id = 1;
+}
+
+message RolesResponse {
+    repeated string roles = 1;
+}
+
+// ---------- GetPermissionsForUser ----------
+
+message GetPermissionsRequest {
+    string user_id = 1;
+}
+
+message PermissionsResponse {
+    repeated string permissions = 1;
+}

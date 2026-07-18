@@ -77,7 +77,8 @@ services:
 
   auth-service:
     build:
-      context: ./services/auth-service
+      context: .
+      dockerfile: services/auth-service/Dockerfile
     container_name: identity-auth
     depends_on:
       postgres:
@@ -106,7 +107,8 @@ services:
 
   user-service:
     build:
-      context: ./services/user-service
+      context: .
+      dockerfile: services/user-service/Dockerfile
     container_name: identity-user
     depends_on:
       postgres:
@@ -130,7 +132,8 @@ services:
 
   gateway-service:
     build:
-      context: ./services/gateway-service
+      context: .
+      dockerfile: services/gateway-service/Dockerfile
     container_name: identity-gateway
     depends_on:
       auth-service:
@@ -148,7 +151,8 @@ services:
 
   audit-service:
     build:
-      context: ./services/audit-service
+      context: .
+      dockerfile: services/audit-service/Dockerfile
     container_name: identity-audit
     depends_on:
       postgres:
@@ -172,7 +176,8 @@ services:
 
   notification-service:
     build:
-      context: ./services/notification-service
+      context: .
+      dockerfile: services/notification-service/Dockerfile
     container_name: identity-notification
     depends_on:
       postgres:
@@ -195,6 +200,36 @@ services:
       - "8086:8086"
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8086/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  policy-service:
+    build:
+      context: .
+      dockerfile: services/policy-service/Dockerfile
+    container_name: identity-policy
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: identity_db
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    ports:
+      - "8083:8083"
+      - "9093:9093"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8083/actuator/health || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5

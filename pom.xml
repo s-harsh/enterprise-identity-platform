@@ -25,7 +25,7 @@
         <module>services/policy-service</module>
         <module>services/audit-service</module>
         <module>services/notification-service</module>
-        <module>services/analytics-service</module>
+        <!-- analytics-service: added in Phase 4 -->
     </modules>
 
     <properties>
