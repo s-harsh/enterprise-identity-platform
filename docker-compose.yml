@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
 
   postgres:
@@ -13,6 +11,7 @@ services:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 10s
@@ -90,7 +89,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: identity_db
+      DB_NAME: auth_db
       DB_USER: postgres
       DB_PASSWORD: postgres
       REDIS_HOST: redis
@@ -118,7 +117,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: identity_db
+      DB_NAME: user_db
       DB_USER: postgres
       DB_PASSWORD: postgres
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -162,7 +161,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: identity_db
+      DB_NAME: audit_db
       DB_USER: postgres
       DB_PASSWORD: postgres
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -187,7 +186,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: identity_db
+      DB_NAME: notification_db
       DB_USER: postgres
       DB_PASSWORD: postgres
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
@@ -196,6 +195,7 @@ services:
       MAIL_PORT: 587
       MAIL_USERNAME: ${MAIL_USERNAME:-noreply@example.com}
       MAIL_PASSWORD: ${MAIL_PASSWORD:-changeme}
+      MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
     ports:
       - "8086:8086"
     healthcheck:
@@ -219,7 +219,7 @@ services:
     environment:
       DB_HOST: postgres
       DB_PORT: 5432
-      DB_NAME: identity_db
+      DB_NAME: policy_db
       DB_USER: postgres
       DB_PASSWORD: postgres
       REDIS_HOST: redis
