@@ -97,20 +97,23 @@ jobs:
       - name: Build auth-service image
         uses: docker/build-push-action@v5
         with:
-          context: ./services/auth-service
+          context: .
+          file: ./services/auth-service/Dockerfile
           push: false
           tags: ghcr.io/s-harsh/identity-auth:test
 
       - name: Build user-service image
         uses: docker/build-push-action@v5
         with:
-          context: ./services/user-service
+          context: .
+          file: ./services/user-service/Dockerfile
           push: false
           tags: ghcr.io/s-harsh/identity-user:test
 
       - name: Build gateway-service image
         uses: docker/build-push-action@v5
         with:
-          context: ./services/gateway-service
+          context: .
+          file: ./services/gateway-service/Dockerfile
           push: false
           tags: ghcr.io/s-harsh/identity-gateway:test
