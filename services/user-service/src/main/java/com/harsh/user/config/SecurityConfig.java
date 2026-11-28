@@ -7,6 +7,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -17,14 +18,17 @@ public class SecurityConfig {
      *
      * Authentication and authorization are enforced by the API Gateway, which validates
      * JWT tokens and forwards the authenticated user identity via the X-User-Id header.
-     * This service trusts the gateway and permits all traffic on /api/users/** without
-     * re-validating tokens — reducing latency and avoiding duplicate key management.
+     * This service trusts the gateway for user identity, but does NOT blindly trust the
+     * network: {@link InternalServiceAuthFilter} rejects any /api/** request that does not
+     * carry the shared secret the gateway stamps onto requests it forwards, so a client that
+     * reaches this service directly (bypassing the gateway) cannot spoof X-User-Id.
      *
      * Infrastructure endpoints (/actuator, /api-docs, /swagger-ui) are also open so
      * that health checks and service discovery work without credentials.
      */
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                     InternalServiceAuthFilter internalServiceAuthFilter) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session ->
@@ -38,7 +42,8 @@ public class SecurityConfig {
                                 "/api/users/**"
                         ).permitAll()
                         .anyRequest().authenticated()
-                );
+                )
+                .addFilterBefore(internalServiceAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

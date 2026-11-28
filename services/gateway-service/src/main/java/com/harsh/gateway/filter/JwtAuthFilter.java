@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -25,15 +26,23 @@ import java.util.List;
 public class JwtAuthFilter extends AbstractGatewayFilterFactory<JwtAuthFilter.Config> {
 
     private static final String BEARER_PREFIX = "Bearer ";
+    private static final String BLACKLIST_PREFIX = "blacklist:";
     private static final String HEADER_USER_ID = "X-User-Id";
     private static final String HEADER_USER_EMAIL = "X-User-Email";
     private static final String HEADER_USER_ROLES = "X-User-Roles";
+    private static final String HEADER_INTERNAL_SECRET = "X-Internal-Gateway-Secret";
 
     @Value("${jwt.secret}")
     private String jwtSecret;
 
-    public JwtAuthFilter() {
+    @Value("${internal.service.secret}")
+    private String internalServiceSecret;
+
+    private final ReactiveStringRedisTemplate reactiveStringRedisTemplate;
+
+    public JwtAuthFilter(ReactiveStringRedisTemplate reactiveStringRedisTemplate) {
         super(Config.class);
+        this.reactiveStringRedisTemplate = reactiveStringRedisTemplate;
     }
 
     @Override
@@ -49,30 +58,43 @@ public class JwtAuthFilter extends AbstractGatewayFilterFactory<JwtAuthFilter.Co
 
             String token = authHeader.substring(BEARER_PREFIX.length());
 
-            try {
-                Claims claims = parseToken(token);
+            return reactiveStringRedisTemplate.hasKey(BLACKLIST_PREFIX + token)
+                    .onErrorResume(e -> {
+                        log.error("Error checking token blacklist for path {}: {}", request.getPath(), e.getMessage());
+                        return Mono.just(false);
+                    })
+                    .flatMap(blacklisted -> {
+                        if (Boolean.TRUE.equals(blacklisted)) {
+                            log.warn("Rejected blacklisted token for path: {}", request.getPath());
+                            return unauthorizedResponse(exchange);
+                        }
 
-                String userId = claims.getSubject();
-                String userEmail = claims.get("email", String.class);
-                Object rolesObj = claims.get("roles");
-                String roles = rolesObj != null ? rolesObj.toString() : "";
+                        try {
+                            Claims claims = parseToken(token);
 
-                ServerHttpRequest mutatedRequest = request.mutate()
-                        .header(HEADER_USER_ID, userId != null ? userId : "")
-                        .header(HEADER_USER_EMAIL, userEmail != null ? userEmail : "")
-                        .header(HEADER_USER_ROLES, roles)
-                        .build();
+                            String userId = claims.getSubject();
+                            String userEmail = claims.get("email", String.class);
+                            Object rolesObj = claims.get("roles");
+                            String roles = rolesObj != null ? rolesObj.toString() : "";
 
-                log.debug("JWT validated for user: {}, path: {}", userId, request.getPath());
-                return chain.filter(exchange.mutate().request(mutatedRequest).build());
+                            ServerHttpRequest mutatedRequest = request.mutate()
+                                    .header(HEADER_USER_ID, userId != null ? userId : "")
+                                    .header(HEADER_USER_EMAIL, userEmail != null ? userEmail : "")
+                                    .header(HEADER_USER_ROLES, roles)
+                                    .header(HEADER_INTERNAL_SECRET, internalServiceSecret)
+                                    .build();
 
-            } catch (JwtException e) {
-                log.warn("Invalid JWT token for path {}: {}", request.getPath(), e.getMessage());
-                return unauthorizedResponse(exchange);
-            } catch (Exception e) {
-                log.error("Unexpected error during JWT validation for path {}: {}", request.getPath(), e.getMessage());
-                return unauthorizedResponse(exchange);
-            }
+                            log.debug("JWT validated for user: {}, path: {}", userId, request.getPath());
+                            return chain.filter(exchange.mutate().request(mutatedRequest).build());
+
+                        } catch (JwtException e) {
+                            log.warn("Invalid JWT token for path {}: {}", request.getPath(), e.getMessage());
+                            return unauthorizedResponse(exchange);
+                        } catch (Exception e) {
+                            log.error("Unexpected error during JWT validation for path {}: {}", request.getPath(), e.getMessage());
+                            return unauthorizedResponse(exchange);
+                        }
+                    });
         };
     }
 

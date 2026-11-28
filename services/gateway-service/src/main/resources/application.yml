@@ -45,6 +45,10 @@ spring:
 jwt:
   secret: ${JWT_SECRET:defaultSecretKeyMustBeAtLeast256BitsLong}
 
+internal:
+  service:
+    secret: ${INTERNAL_SERVICE_SECRET}
+
 management:
   endpoints:
     web:

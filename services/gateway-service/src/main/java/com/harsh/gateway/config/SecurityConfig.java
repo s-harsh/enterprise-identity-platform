@@ -17,10 +17,14 @@ public class SecurityConfig {
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+                // Authorization for /api/** routes is enforced by the per-route JwtAuthFilter
+                // gateway filter (JWT signature/expiry + Redis blacklist check), not here —
+                // this chain has no authentication mechanism wired up, so anyExchange().authenticated()
+                // would reject every request unconditionally.
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/api/auth/**").permitAll()
                         .pathMatchers("/actuator/**").permitAll()
-                        .anyExchange().authenticated()
+                        .anyExchange().permitAll()
                 )
                 .exceptionHandling(ex -> ex
                         .authenticationEntryPoint((exchange, e) -> {

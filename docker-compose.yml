@@ -6,7 +6,7 @@ services:
     environment:
       POSTGRES_DB: identity_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
     ports:
       - "5432:5432"
     volumes:
@@ -91,11 +91,11 @@ services:
       DB_PORT: 5432
       DB_NAME: auth_db
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ${DB_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-      JWT_SECRET: superSecretKeyForDevelopmentOnlyChangeInProduction256Bits
+      JWT_SECRET: ${JWT_SECRET}
     ports:
       - "8081:8081"
     healthcheck:
@@ -119,10 +119,13 @@ services:
       DB_PORT: 5432
       DB_NAME: user_db
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ${DB_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-    ports:
-      - "8082:8082"
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
+    # Not published to the host — only reachable on the internal docker network,
+    # via the gateway, which is the only intended entry point for this service.
+    # ports:
+    #   - "8082:8082"
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8082/actuator/health || exit 1"]
       interval: 15s
@@ -144,7 +147,8 @@ services:
       REDIS_PORT: 6379
       AUTH_SERVICE_URL: http://auth-service:8081
       USER_SERVICE_URL: http://user-service:8082
-      JWT_SECRET: superSecretKeyForDevelopmentOnlyChangeInProduction256Bits
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
     ports:
       - "8080:8080"
 
@@ -163,7 +167,7 @@ services:
       DB_PORT: 5432
       DB_NAME: audit_db
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ${DB_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
     ports:
       - "8085:8085"
@@ -188,7 +192,7 @@ services:
       DB_PORT: 5432
       DB_NAME: notification_db
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ${DB_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       NOTIFICATION_EMAIL_ENABLED: "false"
       MAIL_HOST: smtp.gmail.com
@@ -221,13 +225,16 @@ services:
       DB_PORT: 5432
       DB_NAME: policy_db
       DB_USER: postgres
-      DB_PASSWORD: postgres
+      DB_PASSWORD: ${DB_PASSWORD}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-    ports:
-      - "8083:8083"
-      - "9093:9093"
+      INTERNAL_SERVICE_SECRET: ${INTERNAL_SERVICE_SECRET}
+    # Not published to the host — only reachable on the internal docker network,
+    # via the gateway, which is the only intended entry point for this service.
+    # ports:
+    #   - "8083:8083"
+    #   - "9093:9093"
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8083/actuator/health || exit 1"]
       interval: 30s

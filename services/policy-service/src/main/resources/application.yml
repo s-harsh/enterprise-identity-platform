@@ -27,9 +27,15 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
       properties:
         spring.json.trusted.packages: "*"
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
   flyway:
     enabled: true
     locations: classpath:db/migration
+internal:
+  service:
+    secret: ${INTERNAL_SERVICE_SECRET}
 grpc:
   server:
     port: 9093

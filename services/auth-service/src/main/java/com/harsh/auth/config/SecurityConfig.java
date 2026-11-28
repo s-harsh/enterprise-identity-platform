@@ -24,6 +24,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/api/auth/signup",
                                 "/api/auth/login",
+                                "/api/auth/logout",
                                 "/actuator/**",
                                 "/api-docs/**",
                                 "/v3/api-docs/**",
