@@ -108,10 +108,10 @@ Cloud-native event-driven identity platform built with 7 Spring Boot microservic
 | 1     | Core Foundation                     | gateway + auth + user services, Docker Compose, PostgreSQL, Redis, CI/CD | Complete  |
 | 2     | Event-Driven Backbone               | Kafka topics, audit/notification services, DLQ, idempotent consumers    | Complete  |
 | 3     | Policy, RBAC & gRPC                 | policy-service, role/permission model, gRPC inter-service calls          | Planned   |
-| 4     | Observability Stack                 | Prometheus, Grafana dashboards, ELK stack, Jaeger distributed tracing    | Planned   |
+| 4     | Observability Stack                 | Prometheus, Grafana dashboards, ELK stack, Jaeger distributed tracing    | Partial — Prometheus/Grafana/Jaeger wired and verified; ELK log aggregation not yet added |
 | 5     | Security Hardening                  | HashiCorp Vault, TLS everywhere, secret rotation, security scanning      | Planned   |
 | 6     | Kubernetes Deployment               | Helm charts, HPA, rolling updates, health probes, ConfigMaps/Secrets     | Planned   |
-| 7     | Load Testing & Benchmarking         | k6 load scripts, performance baselines, bottleneck analysis report       | Planned   |
+| 7     | Load Testing & Benchmarking         | k6 load scripts, performance baselines, bottleneck analysis report       | Partial — k6 script + one measured single-machine run below; no multi-tier scaling study yet |
 
 ---
 
@@ -219,7 +219,51 @@ mvn spring-boot:run
 # Auth Swagger UI:   http://localhost:8081/swagger-ui.html
 # User Swagger UI:   http://localhost:8082/swagger-ui.html
 # Kafka UI:          http://localhost:8090
+# Prometheus:        http://localhost:9090
+# Grafana:           http://localhost:3000  (anonymous access enabled, Admin role; admin/admin if you sign in explicitly)
+# Jaeger UI:         http://localhost:16686
 ```
+
+---
+
+## Observability & Load Testing
+
+### Metrics (Prometheus + Grafana)
+
+Every service exposes Micrometer metrics at `/actuator/prometheus`. The `prometheus` container (`docker/prometheus/prometheus.yml`) scrapes all 6 services every 5s; the `grafana` container is provisioned on startup (`docker/grafana/provisioning/datasources/prometheus.yml`) with that Prometheus already wired as its default data source — no manual setup needed.
+
+- Prometheus UI / targets: http://localhost:9090/targets
+- Grafana: http://localhost:3000 — open **Explore**, pick the pre-provisioned **Prometheus** data source, and query metrics such as `http_server_requests_seconds_count` or `jvm_memory_used_bytes` per service (`job` label = service name). No pre-built dashboard JSON ships with this pass — the data source is there; building RED-method dashboards on top of it is a natural next step.
+
+### Distributed Tracing (OpenTelemetry + Jaeger)
+
+Each service bridges Micrometer Tracing to OpenTelemetry and exports spans via OTLP/HTTP to a single-node Jaeger collector (sampling probability 1.0, i.e. every request is traced — fine for a dev stack, not a production setting).
+
+- Jaeger UI: http://localhost:16686 — select a service (`gateway-service`, `auth-service`, `user-service`, `policy-service`, `audit-service`, `notification-service`) and **Find Traces**. A single request through the gateway (e.g. a login) shows up as one trace with spans across gateway → auth-service → Redis/Postgres, with `traceId`/`spanId` also present in each service's console log pattern for cross-referencing.
+
+### Load Testing (k6)
+
+`k6/load-test.js` exercises the real, manually-validated flow end to end, entirely through the gateway on `:8080`: **signup → login → access a protected resource (`GET /api/users/{id}/profile`, which requires a valid, non-blacklisted JWT) → logout → confirm the now-blacklisted token is rejected with 401**. It decodes the JWT's `sub` claim client-side (no server change needed) to drive the profile and logout calls, and retries the profile fetch briefly to tolerate the real async lag between signup and user-service's Kafka-driven profile creation.
+
+```bash
+# Requires the full stack already running via docker compose up -d
+k6 run -e BASE_URL=http://localhost:8080 -e VUS=20 -e DURATION=30s k6/load-test.js
+```
+
+### Benchmark results
+
+Measured on a single developer machine (Windows 11, Docker Desktop, all 13 containers — 6 services + Postgres + Redis + Kafka/Zookeeper + Kafka UI + Prometheus + Grafana + Jaeger — on one host, competing for the same CPU/disk), running the full signup→login→profile→logout→reject flow at **20 virtual users, ramped over 10s, held 30s, ramped down over 10s** (`k6/load-test.js`, default settings):
+
+| Metric | Value |
+|---|---|
+| Completed full flows | 308 |
+| Throughput | ~6.1 flows/s (~30.7 HTTP requests/s) |
+| HTTP error rate | 0.00% (0 / 1540 requests) |
+| Functional check pass rate | 100% (1848 / 1848 — signup 201, login 200 + token, profile 200, logout 204, post-logout 401) |
+| Per-HTTP-request latency — p50 / p95 / p99 | 152 ms / 1.74 s / 2.40 s |
+| Full 5-request flow latency — p50 / p95 / p99 | 2.41 s / 4.81 s / 5.38 s |
+
+**What this does and doesn't show:** every functional check passed at 0% error rate, including the deliberate negative check (an access token really is rejected after logout), which is the main thing this pass set out to prove end to end with real traffic rather than a single curl call. The latency numbers are a single-machine dev-laptop measurement with Prometheus, Grafana, and Jaeger themselves competing for the same CPU as the 6 services — they say nothing about multi-node production latency, and run-to-run variance on this box was substantial (a second run at the same settings saw p95 drop to ~0.9s once Kafka/JIT warm-up settled). Treat this as evidence the observability and load-testing wiring is real and working, not as a production capacity number. A real benchmark would run k6 from a separate machine against a multi-node deployment with its own dedicated resources.
 
 ---
 
@@ -290,8 +334,12 @@ enterprise-identity-platform/
 │   ├── audit-service/              # Phase 2 — Immutable Audit Log (planned)
 │   ├── notification-service/       # Phase 2 — Email Dispatch (planned)
 │   └── analytics-service/          # Phase 2 — Login Metrics (planned)
-├── k8s/                            # Phase 6 — Kubernetes Helm charts
-├── monitoring/                     # Phase 4 — Prometheus & Grafana config
+├── k8s/                            # Phase 6 — Kubernetes Helm charts (not yet added)
+├── docker/
+│   ├── prometheus/prometheus.yml   # Scrape config for all 6 services
+│   └── grafana/provisioning/       # Datasource auto-provisioning
+├── k6/
+│   └── load-test.js                # signup→login→access→logout→reject load test
 ├── docker-compose.yml              # Full local stack definition
 ├── pom.xml                         # Maven parent POM
 └── README.md
