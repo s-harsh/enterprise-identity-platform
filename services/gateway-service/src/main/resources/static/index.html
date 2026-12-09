@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Enterprise Identity Platform</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; max-width: 760px; margin: 60px auto; padding: 0 20px; color: #1a1a1a; line-height: 1.6; }
+  h1 { font-size: 1.6rem; margin-bottom: 0; }
+  .sub { color: #666; margin-top: 4px; margin-bottom: 28px; }
+  code { background: #f2f2f2; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; }
+  pre { background: #1e1e1e; color: #d4d4d4; padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 0.85rem; }
+  .endpoint { margin-bottom: 20px; }
+  .method { display: inline-block; background: #0969da; color: white; font-size: 0.75rem; padding: 2px 8px; border-radius: 4px; font-weight: bold; margin-right: 8px; }
+  a { color: #0969da; }
+  footer { margin-top: 40px; color: #888; font-size: 0.85rem; }
+</style>
+</head>
+<body>
+  <h1>Enterprise Identity Platform</h1>
+  <p class="sub">Backend-only API gateway &mdash; 6 Spring Boot microservices over Kafka, Redis, PostgreSQL. No UI; interact via the API below.</p>
+
+  <p><a href="/actuator/health">/actuator/health</a> &middot; <a href="https://github.com/s-harsh/enterprise-identity-platform">Source on GitHub</a></p>
+
+  <div class="endpoint">
+    <span class="method">POST</span><code>/api/auth/signup</code>
+    <pre>curl -X POST &lt;this-url&gt;/api/auth/signup \
+  -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","password":"Password123","firstName":"A","lastName":"B"}'</pre>
+  </div>
+
+  <div class="endpoint">
+    <span class="method">POST</span><code>/api/auth/login</code>
+    <pre>curl -X POST &lt;this-url&gt;/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"you@example.com","password":"Password123"}'</pre>
+  </div>
+
+  <div class="endpoint">
+    <span class="method">GET</span><code>/api/users/{userId}/profile</code>
+    <pre>curl &lt;this-url&gt;/api/users/&lt;userId&gt;/profile \
+  -H "Authorization: Bearer &lt;accessToken&gt;"</pre>
+  </div>
+
+  <div class="endpoint">
+    <span class="method">POST</span><code>/api/auth/logout</code>
+    <pre>curl -X POST &lt;this-url&gt;/api/auth/logout \
+  -H "Authorization: Bearer &lt;accessToken&gt;" \
+  -H "X-User-Id: &lt;userId&gt;"</pre>
+    <p style="color:#666; font-size:0.9rem;">Blacklists the token in Redis &mdash; the same token is rejected (401) on any request immediately after this call.</p>
+  </div>
+
+  <footer>Kafka-driven event backbone (9 topics, idempotent consumers, DLQ + backoff), RBAC over gRPC in policy-service, Prometheus/Grafana/Jaeger observability.</footer>
+</body>
+</html>
