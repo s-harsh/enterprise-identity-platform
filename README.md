@@ -1,11 +1,19 @@
 # Enterprise Distributed Identity Platform
 
-Cloud-native event-driven identity platform built with 7 Spring Boot microservices.
+Cloud-native event-driven identity platform built with 6 Spring Boot microservices.
 
 [![CI](https://github.com/s-harsh/enterprise-identity-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/s-harsh/enterprise-identity-platform/actions/workflows/ci.yml)
 [![Java](https://img.shields.io/badge/Java-21-orange)](https://openjdk.org/projects/jdk/21/)
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.2.3-brightgreen)](https://spring.io/projects/spring-boot)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+---
+
+## Screenshot
+
+The gateway's landing page (the API has no UI; this documents how to call it):
+
+![Gateway landing page](docs/screenshots/landing-page.jpg)
 
 ---
 
